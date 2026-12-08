@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goa Trip Hub</title>
+<meta name="claude:search" content="A shared trip planner for a group of friends: an itinerary with a Next Up card and tap-to-open map links, a bill splitter that works out who owes whom, a shared documents shelf for tickets and bookings, and a packing checklist. Sea-teal and sunset-coral beach look. Like Splitwise plus a group itinerary in one page.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: easy, sunny, practical — a group's travel wallet.
+   IDEA: a beach-shack chalkboard + boarding pass: the next stop printed big like a ticket.
+   PICTURE: the Next Up ticket with a huge Open-in-Maps button; sunset strip in the header.
+   COLOUR+TYPE: deep sea teal, sunset coral, mango; Baloo 2 titles, Nunito Sans body.
+   LAYOUT: header, sticky tabs, one section at a time, single calm column ≤760px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4fbfa,#071e21);--card:light-dark(#fff,#0e2d31);--ink:light-dark(#0b2a2e,#e8f6f4);--mute:light-dark(#567074,#93b3b6);--line:light-dark(#d5e8e6,#1d4a4f);--sea:#0b4a4f;--coral:#ff6b4a;--mango:#ffb627;--ok:light-dark(#0f7a5a,#5fd3a8);--bad:light-dark(#c2381c,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:32px;margin-bottom:14px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+button{min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.btn{background:var(--coral);border-color:var(--coral);color:#fff}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:14px}.nw{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sea);color:#fff;position:relative;overflow:hidden}
+header .wrap{display:flex;align-items:flex-end;gap:16px;padding-top:28px;padding-bottom:22px;position:relative;z-index:1}
+header h1{font-size:clamp(36px,7vw,52px)}
+header p{margin:4px 0 0;color:#bfe3df}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+#sync{font-size:13px;color:#bfe3df;margin-left:auto;white-space:nowrap}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav a{flex:none;padding:10px 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:800;font-size:15px}
+nav a[aria-current]{background:var(--sea);color:#fff}
+</style>
+<header>
+<svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b4a4f"/><stop offset=".7" stop-color="#156066"/><stop offset="1" stop-color="#e0805a"/></linearGradient></defs>
+<rect width="800" height="200" fill="url(#sky)"/>
+<circle cx="640" cy="168" r="46" fill="#ffb627"/><circle cx="640" cy="168" r="62" fill="#ffb627" opacity=".18"/>
+<path d="M0 170 Q100 160 200 170 T400 170 T600 170 T800 170 V200 H0Z" fill="#0b4a4f"/>
+<path d="M0 182 Q100 174 200 182 T400 182 T600 182 T800 182 V200 H0Z" fill="#073539"/>
+<g fill="#06292c"><path d="M742 200 C740 150 748 110 760 80 L764 82 C754 112 748 150 752 200Z"/>
+<path d="M762 80 C740 70 715 74 700 88 C720 80 740 80 758 86Z M762 80 C770 60 790 52 800 54 L800 62 C788 62 774 70 764 84Z M762 80 C748 62 728 56 712 60 C730 64 748 70 760 84Z M762 80 C784 78 800 86 800 90 L800 96 C790 90 776 86 762 84Z"/></g>
+</svg>
+<div class="wrap"><div><h1 id="tTitle">Goa Trip</h1><p id="tSub">Our plan, our bills, our docs — all in one place</p></div><span id="sync">Connecting…</span></div>
+</header>
+<nav><div class="wrap" id="tabs">
+<a href="#next">Next up</a><a href="#plan">Plan</a><a href="#bills">Bills</a><a href="#docs">Docs</a><a href="#list">Checklist</a><a href="#crew">Crew</a>
+</div></nav>
+
+<style>
+main{padding:22px 0 60px}
+section{display:none}section.on{display:block}
+.ticket{background:var(--card);border-radius:22px;border:2px solid var(--sea);overflow:hidden}
+.ticket .top{background:var(--sea);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:14px}
+.ticket .body{padding:22px 20px}
+.ticket h3{font-size:clamp(30px,6vw,44px)}
+.ticket .where{margin:10px 0 18px;font-size:18px;color:var(--mute)}
+.maps{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:16px;background:var(--coral);color:#fff;font-weight:800;font-size:19px;text-decoration:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.after{margin-top:18px;display:grid;gap:8px}
+.mini{display:grid;grid-template-columns:5.5em 1fr;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.mini b{font-family:"Baloo 2";font-size:17px}
+.empty{padding:26px;text-align:center;border:2px dashed var(--line);border-radius:18px;color:var(--mute)}
+</style>
+<main class="wrap">
+<div id="setupBox" class="empty" style="display:none;margin-bottom:18px"></div>
+<section id="s-next">
+<div id="nextBox"></div>
+</section>
+
+<style>
+.form{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
+.form .full{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}
+.item{display:grid;grid-template-columns:6em minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.when{font-family:"Baloo 2";font-weight:800;font-size:18px;line-height:1.15;color:var(--coral)}
+.when small{display:block;font-family:"Nunito Sans";font-size:13px;color:var(--mute);font-weight:600}
+.item h3{font-size:21px}
+.item.done h3{text-decoration:line-through;color:var(--mute)}
+.pin{display:inline-block;margin-top:4px;color:var(--coral);font-weight:800;text-decoration:none;overflow-wrap:anywhere}
+.item{position:relative}.item .grip{position:absolute;right:0;top:12px;min-height:44px;width:44px;padding:0;touch-action:none;cursor:grab;font-size:20px;letter-spacing:-2px;color:var(--mute);border-style:dashed}
+.item.dragging{background:var(--card);box-shadow:0 10px 30px #0004;border-radius:14px;z-index:2;opacity:.95}
+.item>div:last-child{padding-right:52px}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acts button{min-height:38px;padding:4px 12px;font-size:14px}
+label.lbl{font-size:14px;font-weight:800;color:var(--mute);display:block;margin-bottom:4px}
+</style>
+<section id="s-plan">
+<h2>The plan</h2>
+<form id="planF" class="form card">
+<div class="full"><label class="lbl" for="pT">What</label><input id="pT" required placeholder="e.g. Sunset at Chapora Fort"></div>
+<div><label class="lbl" for="pD">Date</label><input id="pD" type="date"></div>
+<div><label class="lbl" for="pH">Time</label><input id="pH" type="time"></div>
+<div class="full"><label class="lbl" for="pP">Place name or Google Maps link</label><input id="pP" placeholder="Paste a maps.app.goo.gl link, or type a place"></div>
+<div class="full"><label class="lbl" for="pN">Notes</label><input id="pN" placeholder="Meet at the scooter rental, carry cash…"></div>
+<div class="full"><button class="btn" type="submit">Add to plan</button></div>
+</form>
+<p class="mute small">Drag the ⋮⋮ handle (or use ↑ ↓) to put the stops in the order you want. "Next up" follows this order.</p>
+<div id="planList"></div>
+</section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--sea);color:#fff;border-radius:16px;padding:14px}
+.stat b{display:block;font-family:"Baloo 2";font-size:clamp(22px,5vw,30px);line-height:1.1}
+.stat span{font-size:13px;color:#bfe3df}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mute)}td.n,th.n{text-align:right;white-space:nowrap}
+.pos{color:var(--ok);font-weight:800}.neg{color:var(--bad);font-weight:800}
+.settle{display:grid;gap:8px;margin:12px 0 22px}
+.settle div{padding:12px 14px;border-radius:14px;background:light-dark(#fff3e0,#2b2412);font-weight:700}
+.bill{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.bill .amt{font-family:"Baloo 2";font-size:22px;font-weight:800;white-space:nowrap}
+h3.sub{font-size:22px;margin:22px 0 8px}
+</style>
+<section id="s-bills">
+<h2>Bills &amp; splits</h2>
+<div class="stats"><div class="stat"><b id="stTot">₹0</b><span>Total spent</span></div><div class="stat"><b id="stPer">₹0</b><span>Per person (avg)</span></div><div class="stat"><b id="stCnt">0</b><span>Bills</span></div></div>
+<form id="billF" class="form card">
+<div class="full"><label class="lbl" for="bT">What was it</label><input id="bT" required placeholder="e.g. Fish thali at Britto's"></div>
+<div><label class="lbl" for="bA">Amount (₹)</label><input id="bA" type="number" min="0" step="0.01" inputmode="decimal" required></div>
+<div><label class="lbl" for="bP">Paid by</label><select id="bP" required></select></div>
+<div class="full"><label class="lbl">Who shared it? <span class="mute">(tap to toggle)</span></label><div class="chips" id="bS"></div></div>
+<div class="full acts" style="margin:0"><button class="btn" type="submit" id="bBtn">Add bill</button><button type="button" id="bCancel" style="display:none">Cancel edit</button></div>
+</form>
+<h3 class="sub">Who owes whom</h3>
+<div class="settle" id="settle"></div>
+<div class="scroll"><table><thead><tr><th>Person</th><th class="n">Paid</th><th class="n">Share</th><th class="n">Balance</th></tr></thead><tbody id="bal"></tbody></table></div>
+<h3 class="sub">All bills</h3>
+<div id="billList"></div>
+</section>
+
+<style>
+.doc{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ic{flex:none;width:46px;height:56px;border-radius:8px;background:var(--mango);color:#3a2a00;display:grid;place-items:center;font-weight:800;font-size:12px}
+.doc a{font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+</style>
+<section id="s-docs">
+<h2>Shared documents</h2>
+<form id="docF" class="form card">
+<div class="full" id="upBox"><label class="lbl" for="dF">Upload a file (tickets, bookings — PDF or image, up to 5 MB)</label><input id="dF" type="file" accept="application/pdf,image/*"></div>
+<div class="full"><label class="lbl" for="dU">…or paste a link (Google Drive, booking page)</label><input id="dU" type="url" placeholder="https://"></div>
+<div class="full"><label class="lbl" for="dN">Name</label><input id="dN" placeholder="e.g. Bus tickets Uppal → Mapusa"></div>
+<div class="full"><button class="btn" type="submit" id="dBtn">Add document</button></div>
+</form>
+<div id="docList"></div>
+</section>
+
+<section id="s-list">
+<h2>Checklist</h2>
+<form id="listF" class="form card">
+<div><label class="lbl" for="lT">Item or task</label><input id="lT" required placeholder="e.g. Book Dudhsagar jeep"></div>
+<div><label class="lbl" for="lW">Who's on it</label><select id="lW"></select></div>
+<div class="full"><button class="btn" type="submit">Add</button></div>
+</form>
+<div id="listList"></div>
+</section>
+
+<section id="s-crew">
+<h2>The crew</h2>
+<form id="crewF" class="form card">
+<div><label class="lbl" for="cN">Name</label><input id="cN" required placeholder="Friend's name"></div>
+<div><label class="lbl" for="cP">Phone (optional)</label><input id="cP" type="tel" placeholder="+91…"></div>
+<div class="full"><button class="btn" type="submit">Add to crew</button></div>
+</form>
+<div id="crewList"></div>
+<h3 class="sub">Share with the group</h3>
+<div class="card" style="margin-bottom:18px"><p style="margin:0 0 10px">Anyone with this link can see and edit everything — no sign-in. Only share it in your group chat.</p><input id="shareUrl" readonly><div class="acts"><button type="button" class="btn" id="copyBtn">Copy link</button></div></div>
+<h3 class="sub">Trip details</h3>
+<form id="infoF" class="form card">
+<div><label class="lbl" for="iT">Trip name</label><input id="iT"></div>
+<div><label class="lbl" for="iS">Dates / tagline</label><input id="iS" placeholder="e.g. 26 – 30 Dec"></div>
+<div class="full"><button type="submit">Save details</button></div>
+</form>
+</section>
+</main>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;max-width:90vw;display:none;z-index:9}
+</style>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,collection,setDoc,deleteDoc,getDoc,getDocs,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== PASTE YOUR FIREBASE CONFIG HERE (see README) ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyA-djNDM3vuvFN8i8Ow2ZHBCl486Qs99Kc",
+  authDomain: "goa-trip-hub.firebaseapp.com",
+  projectId: "goa-trip-hub",
+  storageBucket: "goa-trip-hub.firebasestorage.app",
+  messagingSenderId: "14498154928",
+  appId: "1:14498154928:web:f2624733f39b08bc34ee75"
+};
+/* ========================================================== */
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const S={crew:[],plans:[],bills:[],docs:[],items:[],info:{}};
+let db=null,assets=true,loaded=false,shareSel=null,editId=null,drag=null,editBill=null;
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
+async function w(path,data,del){
+  if(!db){toast('Still connecting — try again in a moment');return false}
+  try{const ref=doc(db,'trips',TRIP,...path.split('/'));del?await deleteDoc(ref):await setDoc(ref,data);return true}
+  catch(e){console.error(e);toast('Could not save — check your internet or the Firebase rules');return false}
+}
+const strip=o=>{const {id,...r}=o;return r};
+
+/* routing */
+const TABS=['next','plan','bills','docs','list','crew'];
+function route(){const h=location.hash.slice(1);const t=TABS.includes(h)?h:'next';
+  TABS.forEach(x=>{$('#s-'+x).classList.toggle('on',x===t)});
+  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+t));}
+addEventListener('hashchange',route);route();
+
+/* crew: bills and tasks store crew ids, so a rename shows everywhere */
+const byId=()=>Object.fromEntries(S.crew.map(c=>[c.id,c]));
+const idByName=()=>Object.fromEntries(S.crew.map(c=>[c.name,c.id]));
+const key=x=>{const b=byId();return b[x]?x:(idByName()[x]||x)};
+const nm=x=>{const k=key(x);return byId()[k]?.name||(/^[a-z0-9]{12,14}$/.test(k)?'(removed)':k)||''};
+const crewSorted=()=>[...S.crew].sort((a,b)=>(a.at||0)-(b.at||0));
+
+/* plan helpers */
+const ordOf=p=>p.ord??p.at??0;
+const sortPlans=a=>[...a].sort((x,y)=>ordOf(x)-ordOf(y));
+const mapHref=p=>/^https:\/\//i.test(p)?p:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.includes(',')?p:p+', Goa');
+function whenHTML(p){
+  if(!p.date&&!p.time)return '<small>Time TBD</small>';
+  let d='';if(p.date){const [Y,M,D]=p.date.split('-').map(Number);d=new Date(Y,M-1,D).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}
+  let t='';if(p.time){const [h,m]=p.time.split(':').map(Number);t=new Date(2000,0,1,h,m).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}
+  return t?`${esc(t)}<small>${esc(d)}</small>`:esc(d);
+}
+const whenTxt=p=>whenHTML(p).replace(/<small>/,' · ').replace('</small>','').replace(/^ · /,'');
+const placeLabel=p=>/^https:\/\//i.test(p)?'Open location':p;
+const delBtn=(col,id)=>`<button type="button" data-del="${esc(col)}/${esc(id)}">Delete</button>`;
+
+/* renderers */
+function rNext(){
+  const open=sortPlans(S.plans).filter(p=>!p.done);
+  if(!loaded){$('#nextBox').innerHTML='<div class="empty">Loading the plan…</div>';return}
+  if(!open.length){$('#nextBox').innerHTML=`<div class="empty">Nothing planned yet. <a href="#plan">Add the first stop →</a></div>`;return}
+  const n=open[0];
+  $('#nextBox').innerHTML=`<div class="ticket"><div class="top"><span>NEXT STOP</span><span class="nw">${whenTxt(n)}</span></div>
+  <div class="body"><h3>${esc(n.title)}</h3>
+  ${n.place?`<div class="where">📍 ${esc(placeLabel(n.place))}</div><a class="maps" href="${esc(mapHref(n.place))}" target="_blank" rel="noopener">Open in Maps →</a>`:'<div class="where">No location added</div>'}
+  ${n.notes?`<p>${esc(n.notes)}</p>`:''}
+  <div class="row"><button type="button" data-done="${esc(n.id)}">✓ We're done here</button><a href="#plan" class="pin" style="align-self:center">Full plan</a></div></div></div>
+  ${open.length>1?`<h3 class="sub">After that</h3><div class="after">${open.slice(1,4).map(p=>`<div class="mini"><span class="when">${whenHTML(p)}</span><div><b>${esc(p.title)}</b>${p.place?`<br><a class="pin" href="${esc(mapHref(p.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(p.place))}</a>`:''}</div></div>`).join('')}</div>`:''}`;
+}
+function rPlan(){
+  if(drag)return;
+  const a=sortPlans(S.plans);
+  $('#planList').innerHTML=a.length?a.map((p,i)=>`<div class="item${p.done?' done':''}" data-pid="${esc(p.id)}"><div class="when">${whenHTML(p)}</div><div>
+  <h3>${esc(p.title)}</h3>${p.place?`<a class="pin" href="${esc(mapHref(p.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(p.place))}</a>`:''}
+  ${p.notes?`<div class="mute">${esc(p.notes)}</div>`:''}
+  <div class="acts"><button type="button" data-mv="${esc(p.id)}" data-dir="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${esc(p.id)}" data-dir="1" aria-label="Move down" ${i<a.length-1?'':'disabled'}>↓</button><button type="button" data-done="${esc(p.id)}">${p.done?'Undo done':'Mark done'}</button>${delBtn('plans',p.id)}</div></div>
+  <button type="button" class="grip" data-grip aria-label="Drag to reorder">⋮⋮</button></div>`).join(''):'<div class="empty">No stops yet — add your first one above.</div>';
+}
+function balances(){
+  const b={};crewSorted().forEach(c=>b[c.id]={paid:0,share:0});
+  for(const x of S.bills){const amt=+x.amount||0;const sp=(x.split||[]).filter(Boolean).map(key);
+    if(!sp.length)continue;
+    (b[key(x.paidBy)]??=({paid:0,share:0})).paid+=amt;
+    sp.forEach(n=>{(b[n]??=({paid:0,share:0})).share+=amt/sp.length})}
+  return b;
+}
+function rBills(){
+  const cs=crewSorted(),ids=cs.map(c=>c.id);
+  if(shareSel===null||shareSel.some(x=>!ids.includes(x)))shareSel=[...ids];
+  const sel=$('#bP');const cur=sel.value;
+  sel.innerHTML=cs.length?cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''):'<option value="">Add crew first</option>';
+  if(ids.includes(cur))sel.value=cur;
+  $('#bS').innerHTML=cs.length?cs.map(c=>`<button type="button" class="chip" data-chip="${esc(c.id)}" aria-pressed="${shareSel.includes(c.id)}">${esc(c.name)}</button>`).join(''):'<span class="mute small">Add the crew in the Crew tab first.</span>';
+  const tot=S.bills.reduce((s,x)=>s+(+x.amount||0),0);
+  $('#stTot').textContent=inr(tot);$('#stPer').textContent=inr(cs.length?tot/cs.length:0);$('#stCnt').textContent=S.bills.length;
+  const b=balances();
+  $('#bal').innerHTML=Object.entries(b).map(([k,v])=>{const net=v.paid-v.share;return `<tr><td>${esc(nm(k))}</td><td class="n">${inr(v.paid)}</td><td class="n">${inr(v.share)}</td><td class="n ${net>0.5?'pos':net<-0.5?'neg':''}">${net>0.5?'gets ':net<-0.5?'owes ':''}${inr(Math.abs(net))}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">No crew yet</td></tr>';
+  const cr=[],dr=[];Object.entries(b).forEach(([k,v])=>{const x=Math.round((v.paid-v.share)*100)/100;if(x>0.5)cr.push([k,x]);else if(x<-0.5)dr.push([k,-x])});
+  cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;
+  while(i<dr.length&&j<cr.length){const m=Math.min(dr[i][1],cr[j][1]);out.push(`<div>${esc(nm(dr[i][0]))} pays ${esc(nm(cr[j][0]))} <span class="nw">${inr(m)}</span></div>`);dr[i][1]-=m;cr[j][1]-=m;if(dr[i][1]<0.5)i++;if(cr[j][1]<0.5)j++}
+  $('#settle').innerHTML=out.join('')||'<span class="mute">All square — nobody owes anything.</span>';
+  const list=[...S.bills].sort((a,b)=>(b.at||0)-(a.at||0));
+  $('#billList').innerHTML=list.length?list.map(x=>{const sp=(x.split||[]).map(nm);return `<div class="bill"><div><b>${esc(x.title)}</b><div class="mute small">Paid by ${esc(nm(x.paidBy))} · split ${sp.length} ways: ${esc(sp.join(', '))}</div><div class="acts"><button type="button" data-bedit="${esc(x.id)}">Edit</button>${delBtn('bills',x.id)}</div></div><div class="amt">${inr(+x.amount||0)}</div></div>`}).join(''):'<div class="empty">No bills yet.</div>';
+}
+function rDocs(){
+  const list=[...S.docs].sort((a,b)=>(b.at||0)-(a.at||0));
+  $('#docList').innerHTML=list.length?list.map(d=>{
+    const href=/^https:\/\//i.test(d.url||'')?d.url:'';
+    const kind=d.fileId?(/pdf/i.test(d.type||'')?'PDF':'IMG'):'LINK';
+    return `<div class="doc"><div class="ic">${kind}</div><div style="flex:1">${d.fileId?`<a href="#docs" data-open="${esc(d.id)}">${esc(d.name)}</a>`:href?`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:esc(d.name)}<div class="mute small">${d.at?esc(new Date(d.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})):''}</div></div>${delBtn('docs',d.id)}</div>`}).join(''):'<div class="empty">No documents yet — upload tickets and bookings so everyone has them.</div>';
+}
+function rList(){
+  const cs=crewSorted();const sel=$('#lW');const cur=sel.value;
+  sel.innerHTML='<option value="">Anyone</option>'+cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');if(cs.some(c=>c.id===cur))sel.value=cur;
+  const a=[...S.items].sort((x,y)=>(x.done-y.done)||(x.at||0)-(y.at||0));
+  $('#listList').innerHTML=a.length?a.map(i=>`<div class="bill"><label style="display:flex;gap:12px;align-items:center;flex:1;cursor:pointer"><input type="checkbox" style="width:24px;min-height:24px" data-tick="${esc(i.id)}" ${i.done?'checked':''}><span${i.done?' class="mute" style="text-decoration:line-through"':''}>${esc(i.text)}${i.who?` <span class="mute small">· ${esc(nm(i.who))}</span>`:''}</span></label>${delBtn('items',i.id)}</div>`).join(''):'<div class="empty">Nothing on the list.</div>';
+}
+function rCrew(){
+  if(!(editId&&$('#crewList').contains(document.activeElement)))
+  $('#crewList').innerHTML=S.crew.length?crewSorted().map(c=>c.id===editId?
+    `<div class="bill"><div class="form" style="flex:1;margin:0"><div><label class="lbl" for="eN">Name</label><input id="eN" value="${esc(c.name)}"></div><div><label class="lbl" for="eP">Phone</label><input id="eP" type="tel" value="${esc(c.phone||'')}"></div><div class="full acts" style="margin:0"><button type="button" class="btn" data-csave="${esc(c.id)}">Save</button><button type="button" data-ccancel>Cancel</button></div></div></div>`:
+    `<div class="bill"><div><b>${esc(c.name)}</b>${c.phone?`<div class="mute small">${esc(c.phone)}</div>`:''}</div><div class="acts" style="margin:0"><button type="button" data-cedit="${esc(c.id)}">Edit</button>${delBtn('crew',c.id)}</div></div>`).join(''):'<div class="empty">Add all 6 of you so bills can be split.</div>';
+  $('#tTitle').textContent=S.info.title||'Goa Trip';$('#tSub').textContent=S.info.sub||'Our plan, our bills, our docs — all in one place';
+  if(document.activeElement!==$('#iT'))$('#iT').value=S.info.title||'';if(document.activeElement!==$('#iS'))$('#iS').value=S.info.sub||'';
+}
+function render(){rNext();rPlan();rBills();rDocs();rList();rCrew()}
+render();
+
+/* reorder */
+async function saveOrder(ids){
+  const byP=Object.fromEntries(S.plans.map(p=>[p.id,p]));
+  const changed=ids.map((id,i)=>[byP[id],i]).filter(([p,i])=>p&&p.ord!==i);
+  changed.forEach(([p,i])=>p.ord=i);render();
+  for(const [p] of changed){if(!await w('plans/'+p.id,strip(p)))break}
+}
+const curIds=()=>[...document.querySelectorAll('#planList .item')].map(x=>x.dataset.pid);
+const pl=$('#planList');
+pl.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grip]');if(!g)return;e.preventDefault();const it=g.closest('.item');drag={it,start:curIds().join()};it.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}});
+pl.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();
+  if(e.clientY<90)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12);
+  let before=null;for(const x of pl.querySelectorAll('.item:not(.dragging)')){const r=x.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=x;break}}
+  if(before!==drag.it.nextElementSibling)pl.insertBefore(drag.it,before)});
+const endDrag=()=>{if(!drag)return;const d=drag;drag=null;d.it.classList.remove('dragging');const ids=curIds();if(ids.join()!==d.start){saveOrder(ids);toast('Order saved')}else render()};
+pl.addEventListener('pointerup',endDrag);pl.addEventListener('pointercancel',endDrag);
+
+/* events */
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('[data-chip]');if(c){const n=c.dataset.chip;shareSel=shareSel.includes(n)?shareSel.filter(x=>x!==n):[...shareSel,n];c.setAttribute('aria-pressed',shareSel.includes(n));return}
+  const d=e.target.closest('[data-del]');if(d){if(!d.dataset.arm){d.dataset.arm=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.arm;d.textContent='Delete'}},3000);return}
+    const [col,id]=d.dataset.del.split('/');
+    if(col==='docs'){const x=S.docs.find(v=>v.id===id);if(x&&x.fileId){for(let i=0;i<(x.chunks||0);i++)await w(`files/${x.fileId}/c/${String(i).padStart(3,'0')}`,null,true)}}
+    await w(d.dataset.del,null,true);return}
+  const op=e.target.closest('[data-open]');if(op){e.preventDefault();openFile(op.dataset.open);return}
+  const k=e.target.closest('[data-done]');if(k){const p=S.plans.find(x=>x.id===k.dataset.done);if(p)await w('plans/'+p.id,{...strip(p),done:!p.done});return}
+  const mv=e.target.closest('[data-mv]');if(mv){const ids=sortPlans(S.plans).map(p=>p.id);const i=ids.indexOf(mv.dataset.mv),j=i+ +mv.dataset.dir;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];await saveOrder(ids);return}
+  const be=e.target.closest('[data-bedit]');if(be){const b=S.bills.find(x=>x.id===be.dataset.bedit);if(!b)return;editBill=b.id;
+    $('#bT').value=b.title||'';$('#bA').value=b.amount;$('#bP').value=key(b.paidBy);shareSel=(b.split||[]).map(key).filter(k=>S.crew.some(c=>c.id===k));
+    $('#bBtn').textContent='Save changes';$('#bCancel').style.display='';rBills();$('#billF').scrollIntoView({behavior:'smooth',block:'start'});$('#bT').focus({preventScroll:true});return}
+  if(e.target.closest('#bCancel')){endBillEdit();return}
+  const ce=e.target.closest('[data-cedit]');if(ce){editId=ce.dataset.cedit;document.activeElement?.blur();rCrew();$('#eN')?.focus();return}
+  if(e.target.closest('[data-ccancel]')){editId=null;document.activeElement?.blur();rCrew();return}
+  const cs=e.target.closest('[data-csave]');if(cs){const c=S.crew.find(x=>x.id===cs.dataset.csave);if(!c)return;
+    const name=$('#eN').value.trim(),phone=$('#eP').value.trim();if(!name){toast('Name can’t be empty');return}
+    if(S.crew.some(x=>x.id!==c.id&&x.name===name)){toast('Someone already has that name');return}
+    const old=c.name;
+    if(!await w('crew/'+c.id,{...strip(c),name,phone}))return;
+    /* older entries that saved a name instead of an id get switched to the id */
+    for(const b of S.bills){const sp=b.split||[];if(b.paidBy===old||sp.includes(old))await w('bills/'+b.id,{...strip(b),paidBy:b.paidBy===old?c.id:b.paidBy,split:sp.map(x=>x===old?c.id:x)})}
+    for(const it of S.items){if(it.who===old)await w('items/'+it.id,{...strip(it),who:c.id})}
+    editId=null;document.activeElement?.blur();rCrew();toast(old!==name?`Renamed to ${name} everywhere`:'Saved');return}
+});
+document.addEventListener('change',async e=>{const t=e.target.closest('[data-tick]');if(!t)return;const i=S.items.find(x=>x.id===t.dataset.tick);if(i)await w('items/'+i.id,{...strip(i),done:t.checked})});
+
+$('#planF').addEventListener('submit',async e=>{e.preventDefault();const id=uid();const ord=S.plans.reduce((m,p)=>Math.max(m,ordOf(p)),0)+1;
+  if(await w('plans/'+id,{title:$('#pT').value.trim(),date:$('#pD').value,time:$('#pH').value,place:$('#pP').value.trim(),notes:$('#pN').value.trim(),done:false,ord,at:Date.now()})){e.target.reset();toast('Added to the end of the plan')}});
+$('#billF').addEventListener('submit',async e=>{e.preventDefault();const amt=parseFloat($('#bA').value);const by=$('#bP').value;
+  if(!by){toast('Add the crew first');return}if(!(amt>0)){toast('Enter an amount');return}if(!shareSel.length){toast('Pick who shared it');return}
+  const old=editBill&&S.bills.find(x=>x.id===editBill);const id=old?old.id:uid();
+  if(await w('bills/'+id,{title:$('#bT').value.trim(),amount:amt,paidBy:by,split:[...shareSel],at:old?(old.at||Date.now()):Date.now()})){toast(old?'Bill updated':'Bill added');endBillEdit()}});
+function endBillEdit(){editBill=null;$('#bT').value='';$('#bA').value='';$('#bBtn').textContent='Add bill';$('#bCancel').style.display='none';shareSel=null;rBills()}
+$('#docF').addEventListener('submit',async e=>{e.preventDefault();const f=$('#dF').files[0];const url=$('#dU').value.trim();let name=$('#dN').value.trim();
+  if(!f&&!url){toast('Choose a file or paste a link');return}
+  if(url&&!/^https:\/\//i.test(url)&&!f){toast('Links must start with https://');return}
+  const btn=$('#dBtn');const id=uid();
+  if(f){if(f.size>5*1024*1024){toast('Max 5 MB — for bigger files paste a Drive link');return}
+    btn.disabled=true;btn.textContent='Uploading…';
+    try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(f)});
+      const fid=uid(),CH=900000,n=Math.ceil(b64.length/CH);
+      for(let k=0;k<n;k++){btn.textContent=`Uploading ${k+1}/${n}…`;if(!await w(`files/${fid}/c/${String(k).padStart(3,'0')}`,{d:b64.slice(k*CH,(k+1)*CH)}))throw 0}
+      if(await w('docs/'+id,{name:name||f.name,fileId:fid,chunks:n,type:f.type,size:f.size,at:Date.now()})){e.target.reset();toast('Uploaded')}}
+    catch(err){toast('Upload failed — try again')}
+    btn.disabled=false;btn.textContent='Add document';return}
+  if(await w('docs/'+id,{name:name||url,url,at:Date.now()})){e.target.reset();toast('Link added')}});
+$('#listF').addEventListener('submit',async e=>{e.preventDefault();const id=uid();if(await w('items/'+id,{text:$('#lT').value.trim(),who:$('#lW').value,done:false,at:Date.now()})){$('#lT').value=''}});
+$('#crewF').addEventListener('submit',async e=>{e.preventDefault();const nmv=$('#cN').value.trim();if(S.crew.some(c=>c.name===nmv)){toast('Already in the crew');return}const id=uid();if(await w('crew/'+id,{name:nmv,phone:$('#cP').value.trim(),at:Date.now()})){e.target.reset();toast(nmv+' joined the crew')}});
+$('#infoF').addEventListener('submit',async e=>{e.preventDefault();if(await w('trip/info',{title:$('#iT').value.trim(),sub:$('#iS').value.trim()}))toast('Saved')});
+
+async function openFile(id){
+  const x=S.docs.find(v=>v.id===id);if(!x)return;
+  const win=window.open('','_blank');toast('Opening…');
+  try{const snap=await getDocs(collection(db,'trips',TRIP,'files',x.fileId,'c'));
+    const b64=snap.docs.sort((a,b)=>a.id.localeCompare(b.id)).map(d=>d.data().d).join('');
+    const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u],{type:x.type||'application/octet-stream'}));
+    if(win)win.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=x.name;a.click()}}
+  catch(e){if(win)win.close();toast('Could not open the file')}
+}
+
+/* trip link + data */
+const params=new URLSearchParams(location.search);
+const TRIP=params.get('trip')||'';
+const SEED=[["South Goa","Palolem Beach",""],["Bus from Uppal to Mapusa","Uppal Bus Stop, Hyderabad","Overnight bus — carry tickets (see Docs)"],["Reach Mapusa, check in near Anjuna/Vagator","Mapusa Bus Stand","2 nights in North Goa"],["North Goa beaches","Baga Beach","Calangute, Baga, Anjuna, Vagator"],["Panaji & Old Goa","Basilica of Bom Jesus",""],["Dudhsagar Falls day trip","Dudhsagar Falls","1-day jeep package"]];
+function setup(html){const b=$('#setupBox');b.innerHTML=html;b.style.display='block';$('#nextBox').innerHTML=''}
+$('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#shareUrl').value);toast('Link copied — paste it in the group chat')}catch(_){ $('#shareUrl').select();toast('Select and copy the link')}});
+(async()=>{
+  if(/^PASTE/.test(firebaseConfig.apiKey)){$('#sync').textContent='Not set up';setup('<b>Almost there.</b> Paste your Firebase config at the top of the script in index.html (see README), then reload.');return}
+  db=getFirestore(initializeApp(firebaseConfig));
+  if(!TRIP||TRIP.length<16){
+    $('#sync').textContent='No trip yet';
+    setup('<p style="margin:0 0 12px"><b>Start the group trip.</b> This makes a private trip link you share with the crew.</p><button class="btn" id="mkTrip" type="button">Create our trip</button>');
+    $('#mkTrip').addEventListener('click',async()=>{
+      const a=new Uint8Array(12);crypto.getRandomValues(a);const t=[...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,20);
+      try{const T=(...p)=>doc(db,'trips',t,...p);
+        await setDoc(T('trip','info'),{title:'Goa Trip',sub:'6 friends · Hyderabad → Goa'});
+        for(let k=0;k<SEED.length;k++){const [title,place,notes]=SEED[k];await setDoc(T('plans','p'+k),{title,place,notes,date:'',time:'',done:false,ord:k,at:Date.now()+k})}
+        location.search='?trip='+t;
+      }catch(e){console.error(e);toast('Could not create — check the Firestore rules (README step 3)')}});
+    return}
+  $('#shareUrl').value=location.origin+location.pathname+'?trip='+TRIP;
+  const timer=setTimeout(()=>{if(!loaded)$('#sync').textContent='Offline?'},10000);
+  const sub=(col,k)=>onSnapshot(collection(db,'trips',TRIP,col),s=>{
+    S[k]=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;clearTimeout(timer);$('#sync').textContent='● Live';render()},
+    e=>{console.error(e);$('#sync').textContent='Could not load'});
+  sub('crew','crew');sub('plans','plans');sub('bills','bills');sub('docs','docs');sub('items','items');
+  onSnapshot(doc(db,'trips',TRIP,'trip','info'),s=>{S.info=s.exists()?s.data():{};rCrew()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
