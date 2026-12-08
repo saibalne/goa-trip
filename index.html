@@ -123,7 +123,16 @@ th,td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:13px;color:var(--mute)}td.n,th.n{text-align:right;white-space:nowrap}
 .pos{color:var(--ok);font-weight:800}.neg{color:var(--bad);font-weight:800}
 .settle{display:grid;gap:8px;margin:12px 0 22px}
-.settle div{padding:12px 14px;border-radius:14px;background:light-dark(#fff3e0,#2b2412);font-weight:700}
+.settle>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 10px 10px 14px;border-radius:14px;background:light-dark(#fff3e0,#2b2412);font-weight:700}
+.settle button{min-height:40px;font-size:14px;background:var(--ok);border-color:var(--ok);color:#fff}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1;min-height:40px;font-size:15px}.seg button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.parts label{font-size:14px;font-weight:700}
+.me{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.me select{width:auto;min-width:9em}
+.me b{font-family:"Baloo 2";font-size:24px}
+.tag{font-size:13px;font-weight:800}.pay .amt{color:var(--ok)}
+details.card summary{cursor:pointer;font-weight:800;min-height:28px}
 .bill{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
 .bill .amt{font-family:"Baloo 2";font-size:22px;font-weight:800;white-space:nowrap}
 h3.sub{font-size:22px;margin:22px 0 8px}
@@ -136,12 +145,22 @@ h3.sub{font-size:22px;margin:22px 0 8px}
 <div><label class="lbl" for="bA">Amount (₹)</label><input id="bA" type="number" min="0" step="0.01" inputmode="decimal" required></div>
 <div><label class="lbl" for="bP">Paid by</label><select id="bP" required></select></div>
 <div class="full"><label class="lbl">Who shared it? <span class="mute">(tap to toggle)</span></label><div class="chips" id="bS"></div></div>
+<div class="full"><label class="lbl">How to split</label><div class="seg" id="bM"><button type="button" data-mode="equal" aria-pressed="true">Equally</button><button type="button" data-mode="exact" aria-pressed="false">Exact ₹</button><button type="button" data-mode="shares" aria-pressed="false">By shares</button></div><div class="parts" id="bParts"></div><div class="mute small" id="bHint" style="margin-top:6px"></div></div>
 <div class="full acts" style="margin:0"><button class="btn" type="submit" id="bBtn">Add bill</button><button type="button" id="bCancel" style="display:none">Cancel edit</button></div>
 </form>
-<h3 class="sub">Who owes whom</h3>
+<h3 class="sub">Settle up</h3>
+<div class="card me" style="margin-bottom:12px"><label class="lbl" for="me" style="margin:0">I am</label><select id="me"></select><div id="meSum" style="flex-basis:100%"></div></div>
 <div class="settle" id="settle"></div>
-<div class="scroll"><table><thead><tr><th>Person</th><th class="n">Paid</th><th class="n">Share</th><th class="n">Balance</th></tr></thead><tbody id="bal"></tbody></table></div>
-<h3 class="sub">All bills</h3>
+<details class="card" style="margin-bottom:18px"><summary>Record a payment</summary>
+<form id="payF" class="form" style="margin:12px 0 0">
+<div><label class="lbl" for="pyF">Who paid</label><select id="pyF"></select></div>
+<div><label class="lbl" for="pyT">Paid to</label><select id="pyT"></select></div>
+<div><label class="lbl" for="pyA">Amount (₹)</label><input id="pyA" type="number" min="0" step="0.01" inputmode="decimal" required></div>
+<div style="align-self:end"><button class="btn" type="submit" style="width:100%">Save payment</button></div>
+</form></details>
+<h3 class="sub">Balances</h3>
+<div class="scroll"><table><thead><tr><th>Person</th><th class="n">Paid</th><th class="n">Share</th><th class="n">Settled</th><th class="n">Balance</th></tr></thead><tbody id="bal"></tbody></table></div>
+<h3 class="sub">Activity</h3>
 <div id="billList"></div>
 </section>
 
@@ -214,7 +233,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
-const S={crew:[],plans:[],bills:[],docs:[],items:[],info:{}};
+const S={crew:[],plans:[],bills:[],payments:[],docs:[],items:[],info:{}};
+let billMode='equal',parts={},ME='';try{ME=localStorage.getItem('goa-me')||''}catch(_){}
 let db=null,assets=true,loaded=false,shareSel=null,editId=null,drag=null,editBill=null;
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
@@ -275,31 +295,65 @@ function rPlan(){
   <div class="acts"><button type="button" data-mv="${esc(p.id)}" data-dir="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${esc(p.id)}" data-dir="1" aria-label="Move down" ${i<a.length-1?'':'disabled'}>↓</button><button type="button" data-done="${esc(p.id)}">${p.done?'Undo done':'Mark done'}</button>${delBtn('plans',p.id)}</div></div>
   <button type="button" class="grip" data-grip aria-label="Drag to reorder">⋮⋮</button></div>`).join(''):'<div class="empty">No stops yet — add your first one above.</div>';
 }
+function owed(x){/* id -> amount owed for a bill */
+  const amt=+x.amount||0,sp=(x.split||[]).filter(Boolean).map(key),o={};if(!sp.length)return o;
+  const P=x.parts||{};const pk=id=>+P[id]||+P[Object.keys(P).find(k=>key(k)===id)]||0;
+  if(x.mode==='exact')sp.forEach(id=>o[id]=pk(id));
+  else if(x.mode==='shares'){const t=sp.reduce((s,id)=>s+pk(id),0)||1;sp.forEach(id=>o[id]=amt*pk(id)/t)}
+  else sp.forEach(id=>o[id]=amt/sp.length);
+  return o;
+}
 function balances(){
-  const b={};crewSorted().forEach(c=>b[c.id]={paid:0,share:0});
-  for(const x of S.bills){const amt=+x.amount||0;const sp=(x.split||[]).filter(Boolean).map(key);
-    if(!sp.length)continue;
-    (b[key(x.paidBy)]??=({paid:0,share:0})).paid+=amt;
-    sp.forEach(n=>{(b[n]??=({paid:0,share:0})).share+=amt/sp.length})}
+  const b={},g=k=>(b[k]??=({paid:0,share:0,settled:0}));crewSorted().forEach(c=>g(c.id));
+  for(const x of S.bills){const o=owed(x);if(!Object.keys(o).length)continue;g(key(x.paidBy)).paid+=+x.amount||0;for(const [k,v] of Object.entries(o))g(k).share+=v}
+  for(const p of S.payments){const a=+p.amount||0;g(key(p.from)).settled+=a;g(key(p.to)).settled-=a}
+  for(const v of Object.values(b))v.net=v.paid-v.share+v.settled;
   return b;
+}
+function suggest(b){
+  const cr=[],dr=[];Object.entries(b).forEach(([k,v])=>{const x=Math.round(v.net*100)/100;if(x>0.5)cr.push([k,x]);else if(x<-0.5)dr.push([k,-x])});
+  cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;
+  while(i<dr.length&&j<cr.length){const m=Math.round(Math.min(dr[i][1],cr[j][1])*100)/100;out.push([dr[i][0],cr[j][0],m]);dr[i][1]-=m;cr[j][1]-=m;if(dr[i][1]<0.5)i++;if(cr[j][1]<0.5)j++}
+  return out;
+}
+const opts=(cs,cur)=>cs.map(c=>`<option value="${esc(c.id)}"${c.id===cur?' selected':''}>${esc(c.name)}</option>`).join('');
+function rParts(){
+  $('#bM').querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===billMode));
+  if($('#bParts').contains(document.activeElement)){rHint();return}
+  $('#bParts').innerHTML=billMode==='equal'?'':shareSel.map(id=>`<label>${esc(nm(id))}<input data-part="${esc(id)}" type="number" min="0" step="${billMode==='exact'?'0.01':'1'}" inputmode="decimal" placeholder="${billMode==='exact'?'₹':'shares'}" value="${esc(parts[id]??(billMode==='shares'?'1':''))}"></label>`).join('');
+  rHint();
+}
+function rHint(){
+  const amt=parseFloat($('#bA').value)||0;let h='';
+  if(billMode==='equal')h=shareSel.length?`${inr(amt/shareSel.length)} each`:'';
+  else if(billMode==='exact'){const t=shareSel.reduce((s,id)=>s+(parseFloat(parts[id])||0),0);const left=Math.round((amt-t)*100)/100;h=left===0?'✓ Adds up':`${inr(Math.abs(left))} ${left>0?'left to assign':'too much'}`}
+  else{const t=shareSel.reduce((s,id)=>s+(parseFloat(parts[id]??1)||0),0);h=t?shareSel.map(id=>`${nm(id)} ${inr(amt*(parseFloat(parts[id]??1)||0)/t)}`).join(' · '):''}
+  $('#bHint').textContent=h;
 }
 function rBills(){
   const cs=crewSorted(),ids=cs.map(c=>c.id);
   if(shareSel===null||shareSel.some(x=>!ids.includes(x)))shareSel=[...ids];
-  const sel=$('#bP');const cur=sel.value;
-  sel.innerHTML=cs.length?cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''):'<option value="">Add crew first</option>';
-  if(ids.includes(cur))sel.value=cur;
+  if(!ids.includes(ME))ME='';
+  for(const [sid,def] of [['#bP',''],['#pyF',ME],['#pyT','']]){const sel=$(sid);const cur=sel.value||def;sel.innerHTML=cs.length?opts(cs,cur):'<option value="">Add crew first</option>'}
+  $('#me').innerHTML='<option value="">Choose…</option>'+opts(cs,ME);
   $('#bS').innerHTML=cs.length?cs.map(c=>`<button type="button" class="chip" data-chip="${esc(c.id)}" aria-pressed="${shareSel.includes(c.id)}">${esc(c.name)}</button>`).join(''):'<span class="mute small">Add the crew in the Crew tab first.</span>';
+  rParts();
   const tot=S.bills.reduce((s,x)=>s+(+x.amount||0),0);
   $('#stTot').textContent=inr(tot);$('#stPer').textContent=inr(cs.length?tot/cs.length:0);$('#stCnt').textContent=S.bills.length;
-  const b=balances();
-  $('#bal').innerHTML=Object.entries(b).map(([k,v])=>{const net=v.paid-v.share;return `<tr><td>${esc(nm(k))}</td><td class="n">${inr(v.paid)}</td><td class="n">${inr(v.share)}</td><td class="n ${net>0.5?'pos':net<-0.5?'neg':''}">${net>0.5?'gets ':net<-0.5?'owes ':''}${inr(Math.abs(net))}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">No crew yet</td></tr>';
-  const cr=[],dr=[];Object.entries(b).forEach(([k,v])=>{const x=Math.round((v.paid-v.share)*100)/100;if(x>0.5)cr.push([k,x]);else if(x<-0.5)dr.push([k,-x])});
-  cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;
-  while(i<dr.length&&j<cr.length){const m=Math.min(dr[i][1],cr[j][1]);out.push(`<div>${esc(nm(dr[i][0]))} pays ${esc(nm(cr[j][0]))} <span class="nw">${inr(m)}</span></div>`);dr[i][1]-=m;cr[j][1]-=m;if(dr[i][1]<0.5)i++;if(cr[j][1]<0.5)j++}
-  $('#settle').innerHTML=out.join('')||'<span class="mute">All square — nobody owes anything.</span>';
-  const list=[...S.bills].sort((a,b)=>(b.at||0)-(a.at||0));
-  $('#billList').innerHTML=list.length?list.map(x=>{const sp=(x.split||[]).map(nm);return `<div class="bill"><div><b>${esc(x.title)}</b><div class="mute small">Paid by ${esc(nm(x.paidBy))} · split ${sp.length} ways: ${esc(sp.join(', '))}</div><div class="acts"><button type="button" data-bedit="${esc(x.id)}">Edit</button>${delBtn('bills',x.id)}</div></div><div class="amt">${inr(+x.amount||0)}</div></div>`}).join(''):'<div class="empty">No bills yet.</div>';
+  const b=balances(),sug=suggest(b);
+  $('#bal').innerHTML=Object.entries(b).map(([k,v])=>`<tr><td>${esc(nm(k))}</td><td class="n">${inr(v.paid)}</td><td class="n">${inr(v.share)}</td><td class="n">${v.settled>0.5?'+':v.settled<-0.5?'−':''}${inr(Math.abs(v.settled))}</td><td class="n ${v.net>0.5?'pos':v.net<-0.5?'neg':''}">${v.net>0.5?'gets ':v.net<-0.5?'owes ':''}${inr(Math.abs(v.net))}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">No crew yet</td></tr>';
+  /* my summary */
+  if(ME&&b[ME]){const n=b[ME].net;const mine=sug.filter(([f,t])=>f===ME||t===ME);
+    $('#meSum').innerHTML=`<b class="${n>0.5?'pos':n<-0.5?'neg':''}">${n>0.5?`You get back ${inr(n)}`:n<-0.5?`You owe ${inr(-n)}`:'You’re all settled up'}</b>${mine.length?`<div class="small mute">${mine.map(([f,t,m])=>f===ME?`you pay ${esc(nm(t))} ${inr(m)}`:`${esc(nm(f))} pays you ${inr(m)}`).join(' · ')}</div>`:''}`}
+  else $('#meSum').innerHTML='<span class="small mute">Pick your name to see what you owe or are owed.</span>';
+  $('#settle').innerHTML=sug.length?sug.map(([f,t,m])=>`<div><span>${esc(nm(f))} pays ${esc(nm(t))} <span class="nw">${inr(m)}</span></span><button type="button" data-pay="${esc(f)}|${esc(t)}|${m}">✓ Mark as paid</button></div>`).join(''):'<span class="mute">All settled up — nobody owes anything. 🎉</span>';
+  /* activity */
+  const act=[...S.bills.map(x=>({k:'b',x})),...S.payments.map(x=>({k:'p',x}))].sort((a,b)=>(b.x.at||0)-(a.x.at||0));
+  $('#billList').innerHTML=act.length?act.map(({k,x})=>{
+    if(k==='p')return `<div class="bill pay"><div><b>${esc(nm(x.from))} paid ${esc(nm(x.to))}</b><div class="mute small">Settle-up payment${x.at?' · '+esc(new Date(x.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})):''}</div><div class="acts">${delBtn('payments',x.id)}</div></div><div class="amt">${inr(+x.amount||0)}</div></div>`;
+    const o=owed(x),sp=Object.keys(o),how=x.mode==='exact'?'exact amounts':x.mode==='shares'?'by shares':'equally';
+    let me='';if(ME){const mine=o[ME]||0;if(key(x.paidBy)===ME){const l=(+x.amount||0)-mine;me=l>0.5?`<span class="tag pos">you lent ${inr(l)}</span>`:''}else if(mine>0.005)me=`<span class="tag neg">you borrowed ${inr(mine)}</span>`;else me='<span class="tag mute">not involved</span>'}
+    return `<div class="bill"><div><b>${esc(x.title)}</b><div class="mute small">${esc(nm(x.paidBy))} paid · split ${how} among ${sp.length}: ${esc(sp.map(id=>x.mode&&x.mode!=='equal'?`${nm(id)} ${inr(o[id])}`:nm(id)).join(', '))}</div>${me}<div class="acts"><button type="button" data-bedit="${esc(x.id)}">Edit</button>${delBtn('bills',x.id)}</div></div><div class="amt">${inr(+x.amount||0)}</div></div>`}).join(''):'<div class="empty">No bills yet.</div>';
 }
 function rDocs(){
   const list=[...S.docs].sort((a,b)=>(b.at||0)-(a.at||0));
@@ -344,7 +398,7 @@ pl.addEventListener('pointerup',endDrag);pl.addEventListener('pointercancel',end
 
 /* events */
 document.addEventListener('click',async e=>{
-  const c=e.target.closest('[data-chip]');if(c){const n=c.dataset.chip;shareSel=shareSel.includes(n)?shareSel.filter(x=>x!==n):[...shareSel,n];c.setAttribute('aria-pressed',shareSel.includes(n));return}
+  const c=e.target.closest('[data-chip]');if(c){const n=c.dataset.chip;shareSel=shareSel.includes(n)?shareSel.filter(x=>x!==n):[...shareSel,n];c.setAttribute('aria-pressed',shareSel.includes(n));rParts();return}
   const d=e.target.closest('[data-del]');if(d){if(!d.dataset.arm){d.dataset.arm=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.arm;d.textContent='Delete'}},3000);return}
     const [col,id]=d.dataset.del.split('/');
     if(col==='docs'){const x=S.docs.find(v=>v.id===id);if(x&&x.fileId){for(let i=0;i<(x.chunks||0);i++)await w(`files/${x.fileId}/c/${String(i).padStart(3,'0')}`,null,true)}}
@@ -352,8 +406,10 @@ document.addEventListener('click',async e=>{
   const op=e.target.closest('[data-open]');if(op){e.preventDefault();openFile(op.dataset.open);return}
   const k=e.target.closest('[data-done]');if(k){const p=S.plans.find(x=>x.id===k.dataset.done);if(p)await w('plans/'+p.id,{...strip(p),done:!p.done});return}
   const mv=e.target.closest('[data-mv]');if(mv){const ids=sortPlans(S.plans).map(p=>p.id);const i=ids.indexOf(mv.dataset.mv),j=i+ +mv.dataset.dir;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];await saveOrder(ids);return}
+  const md=e.target.closest('[data-mode]');if(md){billMode=md.dataset.mode;if(billMode==='exact'){parts={}}else if(billMode==='shares'){parts={}}document.activeElement?.blur();rParts();return}
+  const py=e.target.closest('[data-pay]');if(py){const [f,t,m]=py.dataset.pay.split('|');py.disabled=true;if(await w('payments/'+uid(),{from:f,to:t,amount:+m,at:Date.now()}))toast(`Recorded: ${nm(f)} paid ${nm(t)} ${inr(+m)}`);py.disabled=false;return}
   const be=e.target.closest('[data-bedit]');if(be){const b=S.bills.find(x=>x.id===be.dataset.bedit);if(!b)return;editBill=b.id;
-    $('#bT').value=b.title||'';$('#bA').value=b.amount;$('#bP').value=key(b.paidBy);shareSel=(b.split||[]).map(key).filter(k=>S.crew.some(c=>c.id===k));
+    $('#bT').value=b.title||'';$('#bA').value=b.amount;$('#bP').value=key(b.paidBy);shareSel=(b.split||[]).map(key).filter(k=>S.crew.some(c=>c.id===k));billMode=b.mode||'equal';parts={};for(const [k2,v] of Object.entries(b.parts||{}))parts[key(k2)]=String(v);document.activeElement?.blur();
     $('#bBtn').textContent='Save changes';$('#bCancel').style.display='';rBills();$('#billF').scrollIntoView({behavior:'smooth',block:'start'});$('#bT').focus({preventScroll:true});return}
   if(e.target.closest('#bCancel')){endBillEdit();return}
   const ce=e.target.closest('[data-cedit]');if(ce){editId=ce.dataset.cedit;document.activeElement?.blur();rCrew();$('#eN')?.focus();return}
@@ -374,9 +430,18 @@ $('#planF').addEventListener('submit',async e=>{e.preventDefault();const id=uid(
   if(await w('plans/'+id,{title:$('#pT').value.trim(),date:$('#pD').value,time:$('#pH').value,place:$('#pP').value.trim(),notes:$('#pN').value.trim(),done:false,ord,at:Date.now()})){e.target.reset();toast('Added to the end of the plan')}});
 $('#billF').addEventListener('submit',async e=>{e.preventDefault();const amt=parseFloat($('#bA').value);const by=$('#bP').value;
   if(!by){toast('Add the crew first');return}if(!(amt>0)){toast('Enter an amount');return}if(!shareSel.length){toast('Pick who shared it');return}
+  let P={};
+  if(billMode==='exact'){let t=0;for(const id of shareSel){const v=parseFloat(parts[id])||0;P[id]=v;t+=v}if(Math.abs(t-amt)>0.01){toast(`Exact amounts add up to ${inr(t)}, not ${inr(amt)}`);return}}
+  if(billMode==='shares'){let t=0;for(const id of shareSel){const v=parseFloat(parts[id]??1)||0;P[id]=v;t+=v}if(!(t>0)){toast('Give at least one share');return}}
   const old=editBill&&S.bills.find(x=>x.id===editBill);const id=old?old.id:uid();
-  if(await w('bills/'+id,{title:$('#bT').value.trim(),amount:amt,paidBy:by,split:[...shareSel],at:old?(old.at||Date.now()):Date.now()})){toast(old?'Bill updated':'Bill added');endBillEdit()}});
-function endBillEdit(){editBill=null;$('#bT').value='';$('#bA').value='';$('#bBtn').textContent='Add bill';$('#bCancel').style.display='none';shareSel=null;rBills()}
+  if(await w('bills/'+id,{title:$('#bT').value.trim(),amount:amt,paidBy:by,split:[...shareSel],mode:billMode,parts:P,at:old?(old.at||Date.now()):Date.now()})){toast(old?'Bill updated':'Bill added');endBillEdit()}});
+$('#payF').addEventListener('submit',async e=>{e.preventDefault();const f=$('#pyF').value,t=$('#pyT').value,a=parseFloat($('#pyA').value);
+  if(!f||!t){toast('Add the crew first');return}if(f===t){toast('Pick two different people');return}if(!(a>0)){toast('Enter an amount');return}
+  if(await w('payments/'+uid(),{from:f,to:t,amount:a,at:Date.now()})){$('#pyA').value='';toast(`Recorded: ${nm(f)} paid ${nm(t)} ${inr(a)}`)}});
+$('#me').addEventListener('change',e=>{ME=e.target.value;try{localStorage.setItem('goa-me',ME)}catch(_){}rBills()});
+$('#bA').addEventListener('input',rHint);
+document.addEventListener('input',e=>{const p=e.target.closest('[data-part]');if(p){parts[p.dataset.part]=p.value;rHint()}});
+function endBillEdit(){editBill=null;billMode='equal';parts={};$('#bT').value='';$('#bA').value='';$('#bBtn').textContent='Add bill';$('#bCancel').style.display='none';shareSel=null;rBills()}
 $('#docF').addEventListener('submit',async e=>{e.preventDefault();const f=$('#dF').files[0];const url=$('#dU').value.trim();let name=$('#dN').value.trim();
   if(!f&&!url){toast('Choose a file or paste a link');return}
   if(url&&!/^https:\/\//i.test(url)&&!f){toast('Links must start with https://');return}
@@ -430,7 +495,7 @@ $('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.w
   const sub=(col,k)=>onSnapshot(collection(db,'trips',TRIP,col),s=>{
     S[k]=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;clearTimeout(timer);$('#sync').textContent='● Live';render()},
     e=>{console.error(e);$('#sync').textContent='Could not load'});
-  sub('crew','crew');sub('plans','plans');sub('bills','bills');sub('docs','docs');sub('items','items');
+  sub('crew','crew');sub('plans','plans');sub('bills','bills');sub('payments','payments');sub('docs','docs');sub('items','items');
   onSnapshot(doc(db,'trips',TRIP,'trip','info'),s=>{S.info=s.exists()?s.data():{};rCrew()},()=>{});
 })();
 }
