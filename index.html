@@ -104,7 +104,7 @@ label.lbl{font-size:14px;font-weight:800;color:var(--mute);display:block;margin-
 <div><label class="lbl" for="pH">Time</label><input id="pH" type="time"></div>
 <div class="full"><label class="lbl" for="pP">Place name or Google Maps link</label><input id="pP" placeholder="Paste a maps.app.goo.gl link, or type a place"></div>
 <div class="full"><label class="lbl" for="pN">Notes</label><input id="pN" placeholder="Meet at the scooter rental, carry cash…"></div>
-<div class="full"><button class="btn" type="submit">Add to plan</button></div>
+<div class="full acts" style="margin:0"><button class="btn" type="submit" id="pBtn">Add to plan</button><button type="button" id="pCancel" style="display:none">Cancel edit</button></div>
 </form>
 <p class="mute small">Drag the ⋮⋮ handle (or use ↑ ↓) to put the stops in the order you want. "Next up" follows this order.</p>
 <div id="planList"></div>
@@ -234,7 +234,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const S={crew:[],plans:[],bills:[],payments:[],docs:[],items:[],info:{}};
-let lastIds=null,billMode='equal',parts={},ME='';try{ME=localStorage.getItem('goa-me')||''}catch(_){}
+let editPlan=null,lastIds=null,billMode='equal',parts={},ME='';try{ME=localStorage.getItem('goa-me')||''}catch(_){}
 let db=null,assets=true,loaded=false,shareSel=null,editId=null,drag=null,editBill=null;
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
@@ -292,7 +292,7 @@ function rPlan(){
   $('#planList').innerHTML=a.length?a.map((p,i)=>`<div class="item${p.done?' done':''}" data-pid="${esc(p.id)}"><div class="when">${whenHTML(p)}</div><div>
   <h3>${esc(p.title)}</h3>${p.place?`<a class="pin" href="${esc(mapHref(p.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(p.place))}</a>`:''}
   ${p.notes?`<div class="mute">${esc(p.notes)}</div>`:''}
-  <div class="acts"><button type="button" data-mv="${esc(p.id)}" data-dir="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${esc(p.id)}" data-dir="1" aria-label="Move down" ${i<a.length-1?'':'disabled'}>↓</button><button type="button" data-done="${esc(p.id)}">${p.done?'Undo done':'Mark done'}</button>${delBtn('plans',p.id)}</div></div>
+  <div class="acts"><button type="button" data-mv="${esc(p.id)}" data-dir="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${esc(p.id)}" data-dir="1" aria-label="Move down" ${i<a.length-1?'':'disabled'}>↓</button><button type="button" data-pedit="${esc(p.id)}">Edit</button><button type="button" data-done="${esc(p.id)}">${p.done?'Undo done':'Mark done'}</button>${delBtn('plans',p.id)}</div></div>
   <button type="button" class="grip" data-grip aria-label="Drag to reorder">⋮⋮</button></div>`).join(''):'<div class="empty">No stops yet — add your first one above.</div>';
 }
 function owed(x){/* id -> amount owed for a bill */
@@ -409,6 +409,10 @@ document.addEventListener('click',async e=>{
   const mv=e.target.closest('[data-mv]');if(mv){const ids=sortPlans(S.plans).map(p=>p.id);const i=ids.indexOf(mv.dataset.mv),j=i+ +mv.dataset.dir;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];await saveOrder(ids);return}
   const md=e.target.closest('[data-mode]');if(md){billMode=md.dataset.mode;if(billMode==='exact'){parts={}}else if(billMode==='shares'){parts={}}document.activeElement?.blur();rParts();return}
   const py=e.target.closest('[data-pay]');if(py){const [f,t,m]=py.dataset.pay.split('|');py.disabled=true;if(await w('payments/'+uid(),{from:f,to:t,amount:+m,at:Date.now()}))toast(`Recorded: ${nm(f)} paid ${nm(t)} ${inr(+m)}`);py.disabled=false;return}
+  const pe=e.target.closest('[data-pedit]');if(pe){const p=S.plans.find(x=>x.id===pe.dataset.pedit);if(!p)return;editPlan=p.id;
+    $('#pT').value=p.title||'';$('#pD').value=p.date||'';$('#pH').value=p.time||'';$('#pP').value=p.place||'';$('#pN').value=p.notes||'';
+    $('#pBtn').textContent='Save changes';$('#pCancel').style.display='';$('#planF').scrollIntoView({behavior:'smooth',block:'start'});$('#pT').focus({preventScroll:true});return}
+  if(e.target.closest('#pCancel')){endPlanEdit();return}
   const be=e.target.closest('[data-bedit]');if(be){const b=S.bills.find(x=>x.id===be.dataset.bedit);if(!b)return;editBill=b.id;
     $('#bT').value=b.title||'';$('#bA').value=b.amount;$('#bP').value=key(b.paidBy);shareSel=(b.split||[]).map(key).filter(k=>S.crew.some(c=>c.id===k));billMode=b.mode||'equal';parts={};for(const [k2,v] of Object.entries(b.parts||{}))parts[key(k2)]=String(v);document.activeElement?.blur();
     $('#bBtn').textContent='Save changes';$('#bCancel').style.display='';rBills();$('#billF').scrollIntoView({behavior:'smooth',block:'start'});$('#bT').focus({preventScroll:true});return}
@@ -427,8 +431,13 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{const t=e.target.closest('[data-tick]');if(!t)return;const i=S.items.find(x=>x.id===t.dataset.tick);if(i)await w('items/'+i.id,{...strip(i),done:t.checked})});
 
-$('#planF').addEventListener('submit',async e=>{e.preventDefault();const id=uid();const ord=S.plans.reduce((m,p)=>Math.max(m,ordOf(p)),0)+1;
-  if(await w('plans/'+id,{title:$('#pT').value.trim(),date:$('#pD').value,time:$('#pH').value,place:$('#pP').value.trim(),notes:$('#pN').value.trim(),done:false,ord,at:Date.now()})){e.target.reset();toast('Added to the end of the plan')}});
+$('#planF').addEventListener('submit',async e=>{e.preventDefault();
+  const f={title:$('#pT').value.trim(),date:$('#pD').value,time:$('#pH').value,place:$('#pP').value.trim(),notes:$('#pN').value.trim()};
+  const old=editPlan&&S.plans.find(x=>x.id===editPlan);
+  if(old){if(await w('plans/'+old.id,{...strip(old),...f})){endPlanEdit();toast('Stop updated')}return}
+  const id=uid();const ord=S.plans.reduce((m,p)=>Math.max(m,ordOf(p)),0)+1;
+  if(await w('plans/'+id,{...f,done:false,ord,at:Date.now()})){e.target.reset();toast('Added to the end of the plan')}});
+function endPlanEdit(){editPlan=null;$('#planF').reset();$('#pBtn').textContent='Add to plan';$('#pCancel').style.display='none'}
 $('#billF').addEventListener('submit',async e=>{e.preventDefault();const amt=parseFloat($('#bA').value);const by=$('#bP').value;
   if(!by){toast('Add the crew first');return}if(!(amt>0)){toast('Enter an amount');return}if(!shareSel.length){toast('Pick who shared it');return}
   let P={};
