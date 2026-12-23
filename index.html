@@ -56,7 +56,7 @@ nav a[aria-current]{background:var(--sea);color:#fff}
 <div class="wrap"><div><h1 id="tTitle">Goa Trip</h1><p id="tSub">Our plan, our bills, our docs — all in one place</p></div><span id="sync">Connecting…</span></div>
 </header>
 <nav><div class="wrap" id="tabs">
-<a href="#next">Next up</a><a href="#plan">Plan</a><a href="#bills">Bills</a><a href="#docs">Docs</a><a href="#list">Checklist</a><a href="#crew">Crew</a>
+<a href="#next">Next up</a><a href="#plan">Plan</a><a href="#bills">Bills</a><a href="#docs">Docs</a><a href="#contacts">Contacts</a><a href="#list">Checklist</a><a href="#crew">Crew</a>
 </div></nav>
 
 <style>
@@ -94,6 +94,8 @@ section{display:none}section.on{display:block}
 .item.dragging{background:var(--card);box-shadow:0 10px 30px #0004;border-radius:14px;z-index:2;opacity:.95}
 .item>div:last-child{padding-right:52px}
 .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acts button{min-height:38px;padding:4px 12px;font-size:14px}
+textarea{resize:vertical;line-height:1.5}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;padding:10px 12px;border-radius:12px;background:light-dark(#eef7f6,#0b2629);color:var(--ink);font-size:15px}
 label.lbl{font-size:14px;font-weight:800;color:var(--mute);display:block;margin-bottom:4px}
 </style>
 <section id="s-plan">
@@ -103,7 +105,7 @@ label.lbl{font-size:14px;font-weight:800;color:var(--mute);display:block;margin-
 <div><label class="lbl" for="pD">Date</label><input id="pD" type="date"></div>
 <div><label class="lbl" for="pH">Time</label><input id="pH" type="time"></div>
 <div class="full"><label class="lbl" for="pP">Place name or Google Maps link</label><input id="pP" placeholder="Paste a maps.app.goo.gl link, or type a place"></div>
-<div class="full"><label class="lbl" for="pN">Notes</label><input id="pN" placeholder="Meet at the scooter rental, carry cash…"></div>
+<div class="full"><label class="lbl" for="pN">Notes</label><textarea id="pN" rows="5" placeholder="Anything the group should know: what to carry, timings, entry fees, who's booking, backup plan…"></textarea></div>
 <div class="full acts" style="margin:0"><button class="btn" type="submit" id="pBtn">Add to plan</button><button type="button" id="pCancel" style="display:none">Cancel edit</button></div>
 </form>
 <p class="mute small">Drag the ⋮⋮ handle (or use ↑ ↓) to put the stops in the order you want. "Next up" follows this order.</p>
@@ -180,6 +182,29 @@ h3.sub{font-size:22px;margin:22px 0 8px}
 <div id="docList"></div>
 </section>
 
+<style>
+.ct{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;font-size:20px}
+.ct h3{font-size:20px}.ct .role{font-size:14px;font-weight:800;color:var(--coral)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ctl a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:800;font-size:14px;background:var(--card)}
+.ctl a.call{background:var(--ok);border-color:var(--ok);color:#fff}
+</style>
+<section id="s-contacts">
+<h2>Contacts</h2>
+<form id="ctF" class="form card">
+<div><label class="lbl" for="kN">Name</label><input id="kN" required placeholder="e.g. Ramesh"></div>
+<div><label class="lbl" for="kR">Who they are</label><input id="kR" placeholder="e.g. Scooter rental, Villa host, Taxi" list="kRoles"><datalist id="kRoles"><option value="Scooter / bike rental"><option value="Villa / stay host"><option value="Taxi driver"><option value="Dudhsagar jeep"><option value="Bus operator"><option value="Restaurant"></datalist></div>
+<div><label class="lbl" for="kP">Phone</label><input id="kP" type="tel" inputmode="tel" placeholder="+91 98xxx xxxxx"></div>
+<div><label class="lbl" for="kW">WhatsApp (if different)</label><input id="kW" type="tel" inputmode="tel" placeholder="optional"></div>
+<div class="full"><label class="lbl" for="kL">Location — place name or Google Maps link</label><input id="kL" placeholder="e.g. Anjuna, or paste a maps link"></div>
+<div class="full"><label class="lbl" for="kX">Notes</label><textarea id="kX" rows="3" placeholder="Rate agreed, deposit paid, timings, documents to carry…"></textarea></div>
+<div class="full acts" style="margin:0"><button class="btn" type="submit" id="kBtn">Save contact</button><button type="button" id="kCancel" style="display:none">Cancel edit</button></div>
+</form>
+<input id="kQ" type="search" placeholder="Search contacts…" style="margin-bottom:6px">
+<div id="ctList"></div>
+</section>
+
 <section id="s-list">
 <h2>Checklist</h2>
 <form id="listF" class="form card">
@@ -233,8 +258,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const inr=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
-const S={crew:[],plans:[],bills:[],payments:[],docs:[],items:[],info:{}};
-let editPlan=null,lastIds=null,billMode='equal',parts={},ME='';try{ME=localStorage.getItem('goa-me')||''}catch(_){}
+const S={crew:[],plans:[],bills:[],payments:[],docs:[],items:[],contacts:[],info:{}};
+let editCt=null,editPlan=null,lastIds=null,billMode='equal',parts={},ME='';try{ME=localStorage.getItem('goa-me')||''}catch(_){}
 let db=null,assets=true,loaded=false,shareSel=null,editId=null,drag=null,editBill=null;
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
@@ -246,7 +271,7 @@ async function w(path,data,del){
 const strip=o=>{const {id,...r}=o;return r};
 
 /* routing */
-const TABS=['next','plan','bills','docs','list','crew'];
+const TABS=['next','plan','bills','docs','contacts','list','crew'];
 function route(){const h=location.hash.slice(1);const t=TABS.includes(h)?h:'next';
   TABS.forEach(x=>{$('#s-'+x).classList.toggle('on',x===t)});
   document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+t));}
@@ -282,7 +307,7 @@ function rNext(){
   $('#nextBox').innerHTML=`<div class="ticket"><div class="top"><span>NEXT STOP</span><span class="nw">${whenTxt(n)}</span></div>
   <div class="body"><h3>${esc(n.title)}</h3>
   ${n.place?`<div class="where">📍 ${esc(placeLabel(n.place))}</div><a class="maps" href="${esc(mapHref(n.place))}" target="_blank" rel="noopener">Open in Maps →</a>`:'<div class="where">No location added</div>'}
-  ${n.notes?`<p>${esc(n.notes)}</p>`:''}
+  ${n.notes?`<div class="notes" style="margin-bottom:6px">${esc(n.notes)}</div>`:''}
   <div class="row"><button type="button" data-done="${esc(n.id)}">✓ We're done here</button><a href="#plan" class="pin" style="align-self:center">Full plan</a></div></div></div>
   ${open.length>1?`<h3 class="sub">After that</h3><div class="after">${open.slice(1,4).map(p=>`<div class="mini"><span class="when">${whenHTML(p)}</span><div><b>${esc(p.title)}</b>${p.place?`<br><a class="pin" href="${esc(mapHref(p.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(p.place))}</a>`:''}</div></div>`).join('')}</div>`:''}`;
 }
@@ -291,7 +316,7 @@ function rPlan(){
   const a=sortPlans(S.plans);
   $('#planList').innerHTML=a.length?a.map((p,i)=>`<div class="item${p.done?' done':''}" data-pid="${esc(p.id)}"><div class="when">${whenHTML(p)}</div><div>
   <h3>${esc(p.title)}</h3>${p.place?`<a class="pin" href="${esc(mapHref(p.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(p.place))}</a>`:''}
-  ${p.notes?`<div class="mute">${esc(p.notes)}</div>`:''}
+  ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
   <div class="acts"><button type="button" data-mv="${esc(p.id)}" data-dir="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${esc(p.id)}" data-dir="1" aria-label="Move down" ${i<a.length-1?'':'disabled'}>↓</button><button type="button" data-pedit="${esc(p.id)}">Edit</button><button type="button" data-done="${esc(p.id)}">${p.done?'Undo done':'Mark done'}</button>${delBtn('plans',p.id)}</div></div>
   <button type="button" class="grip" data-grip aria-label="Drag to reorder">⋮⋮</button></div>`).join(''):'<div class="empty">No stops yet — add your first one above.</div>';
 }
@@ -363,6 +388,20 @@ function rDocs(){
     const kind=d.fileId?(/pdf/i.test(d.type||'')?'PDF':'IMG'):'LINK';
     return `<div class="doc"><div class="ic">${kind}</div><div style="flex:1">${d.fileId?`<a href="#docs" data-open="${esc(d.id)}">${esc(d.name)}</a>`:href?`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:esc(d.name)}<div class="mute small">${d.at?esc(new Date(d.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})):''}</div></div>${delBtn('docs',d.id)}</div>`}).join(''):'<div class="empty">No documents yet — upload tickets and bookings so everyone has them.</div>';
 }
+const telOf=p=>String(p||'').replace(/[^\d+]/g,'');
+const waOf=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===10)d='91'+d;return d};
+function rContacts(){
+  const q=($('#kQ').value||'').toLowerCase();
+  const a=[...S.contacts].sort((x,y)=>(x.role||'').localeCompare(y.role||'')||(x.name||'').localeCompare(y.name||''))
+    .filter(c=>!q||[c.name,c.role,c.phone,c.place,c.notes].join(' ').toLowerCase().includes(q));
+  $('#ctList').innerHTML=a.length?a.map(c=>{const t=telOf(c.phone),wa=waOf(c.wa||c.phone);
+    return `<div class="ct"><div class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</div><div style="flex:1">
+    ${c.role?`<div class="role">${esc(c.role)}</div>`:''}<h3>${esc(c.name)}</h3>
+    ${c.phone?`<div class="mute small nw">${esc(c.phone)}</div>`:''}
+    <div class="ctl">${t?`<a class="call" href="tel:${esc(t)}">📞 Call</a>`:''}${wa.length>=10?`<a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}${c.place?`<a href="${esc(mapHref(c.place))}" target="_blank" rel="noopener">📍 ${esc(placeLabel(c.place))}</a>`:''}</div>
+    ${c.notes?`<div class="notes">${esc(c.notes)}</div>`:''}
+    <div class="acts"><button type="button" data-kedit="${esc(c.id)}">Edit</button>${delBtn('contacts',c.id)}</div></div></div>`}).join(''):`<div class="empty">${q?'No contacts match.':'No contacts yet — save the rental guy, villa host, drivers…'}</div>`;
+}
 function rList(){
   const cs=crewSorted();const sel=$('#lW');const cur=sel.value;
   sel.innerHTML='<option value="">Anyone</option>'+cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');if(cs.some(c=>c.id===cur))sel.value=cur;
@@ -377,7 +416,7 @@ function rCrew(){
   $('#tTitle').textContent=S.info.title||'Goa Trip';$('#tSub').textContent=S.info.sub||'Our plan, our bills, our docs — all in one place';
   if(document.activeElement!==$('#iT'))$('#iT').value=S.info.title||'';if(document.activeElement!==$('#iS'))$('#iS').value=S.info.sub||'';
 }
-function render(){rNext();rPlan();rBills();rDocs();rList();rCrew()}
+function render(){rNext();rPlan();rBills();rDocs();rContacts();rList();rCrew()}
 render();
 
 /* reorder */
@@ -409,6 +448,10 @@ document.addEventListener('click',async e=>{
   const mv=e.target.closest('[data-mv]');if(mv){const ids=sortPlans(S.plans).map(p=>p.id);const i=ids.indexOf(mv.dataset.mv),j=i+ +mv.dataset.dir;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];await saveOrder(ids);return}
   const md=e.target.closest('[data-mode]');if(md){billMode=md.dataset.mode;if(billMode==='exact'){parts={}}else if(billMode==='shares'){parts={}}document.activeElement?.blur();rParts();return}
   const py=e.target.closest('[data-pay]');if(py){const [f,t,m]=py.dataset.pay.split('|');py.disabled=true;if(await w('payments/'+uid(),{from:f,to:t,amount:+m,at:Date.now()}))toast(`Recorded: ${nm(f)} paid ${nm(t)} ${inr(+m)}`);py.disabled=false;return}
+  const ke=e.target.closest('[data-kedit]');if(ke){const c=S.contacts.find(x=>x.id===ke.dataset.kedit);if(!c)return;editCt=c.id;
+    $('#kN').value=c.name||'';$('#kR').value=c.role||'';$('#kP').value=c.phone||'';$('#kW').value=c.wa||'';$('#kL').value=c.place||'';$('#kX').value=c.notes||'';
+    $('#kBtn').textContent='Save changes';$('#kCancel').style.display='';$('#ctF').scrollIntoView({behavior:'smooth',block:'start'});$('#kN').focus({preventScroll:true});return}
+  if(e.target.closest('#kCancel')){endCtEdit();return}
   const pe=e.target.closest('[data-pedit]');if(pe){const p=S.plans.find(x=>x.id===pe.dataset.pedit);if(!p)return;editPlan=p.id;
     $('#pT').value=p.title||'';$('#pD').value=p.date||'';$('#pH').value=p.time||'';$('#pP').value=p.place||'';$('#pN').value=p.notes||'';
     $('#pBtn').textContent='Save changes';$('#pCancel').style.display='';$('#planF').scrollIntoView({behavior:'smooth',block:'start'});$('#pT').focus({preventScroll:true});return}
@@ -437,6 +480,13 @@ $('#planF').addEventListener('submit',async e=>{e.preventDefault();
   if(old){if(await w('plans/'+old.id,{...strip(old),...f})){endPlanEdit();toast('Stop updated')}return}
   const id=uid();const ord=S.plans.reduce((m,p)=>Math.max(m,ordOf(p)),0)+1;
   if(await w('plans/'+id,{...f,done:false,ord,at:Date.now()})){e.target.reset();toast('Added to the end of the plan')}});
+$('#ctF').addEventListener('submit',async e=>{e.preventDefault();
+  const f={name:$('#kN').value.trim(),role:$('#kR').value.trim(),phone:$('#kP').value.trim(),wa:$('#kW').value.trim(),place:$('#kL').value.trim(),notes:$('#kX').value.trim()};
+  if(!f.name){toast('Add a name');return}
+  const old=editCt&&S.contacts.find(x=>x.id===editCt);const id=old?old.id:uid();
+  if(await w('contacts/'+id,{...f,at:old?(old.at||Date.now()):Date.now()})){toast(old?'Contact updated':'Contact saved');endCtEdit()}});
+function endCtEdit(){editCt=null;$('#ctF').reset();$('#kBtn').textContent='Save contact';$('#kCancel').style.display='none'}
+$('#kQ').addEventListener('input',rContacts);
 function endPlanEdit(){editPlan=null;$('#planF').reset();$('#pBtn').textContent='Add to plan';$('#pCancel').style.display='none'}
 $('#billF').addEventListener('submit',async e=>{e.preventDefault();const amt=parseFloat($('#bA').value);const by=$('#bP').value;
   if(!by){toast('Add the crew first');return}if(!(amt>0)){toast('Enter an amount');return}if(!shareSel.length){toast('Pick who shared it');return}
@@ -505,7 +555,7 @@ $('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.w
   const sub=(col,k)=>onSnapshot(collection(db,'trips',TRIP,col),s=>{
     S[k]=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;clearTimeout(timer);$('#sync').textContent='● Live';render()},
     e=>{console.error(e);$('#sync').textContent='Could not load'});
-  sub('crew','crew');sub('plans','plans');sub('bills','bills');sub('payments','payments');sub('docs','docs');sub('items','items');
+  sub('crew','crew');sub('plans','plans');sub('bills','bills');sub('payments','payments');sub('docs','docs');sub('contacts','contacts');sub('items','items');
   onSnapshot(doc(db,'trips',TRIP,'trip','info'),s=>{S.info=s.exists()?s.data():{};rCrew()},()=>{});
 })();
 }
